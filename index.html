@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DROPLET LOGIC</title>
+<meta property="og:title" content="DROPLET LOGIC">
+<meta property="og:description" content="Glitch downtempo. Headphones recommended.">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    background: #04121a;
+    color: #dff6ff;
+    font-family: "Avenir Next", Avenir, Futura, "Helvetica Neue", sans-serif;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #bg { position: fixed; inset: 0; z-index: 0; }
+  .card {
+    position: relative;
+    z-index: 1;
+    text-align: center;
+    padding: 24px;
+    width: min(560px, 92vw);
+  }
+  h1 {
+    font-size: clamp(34px, 8vw, 58px);
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    color: #aef3e7;
+    text-shadow: 0 0 22px rgba(94, 234, 212, 0.5);
+  }
+  .sub {
+    margin-top: 8px;
+    font-size: 12px;
+    letter-spacing: 0.4em;
+    color: #5eaabf;
+    text-transform: uppercase;
+  }
+  #playBtn {
+    margin: 34px auto 26px;
+    width: 96px; height: 96px;
+    border-radius: 50%;
+    border: 2px solid #5eead4;
+    background: rgba(94, 234, 212, 0.07);
+    color: #5eead4;
+    font-size: 34px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 0 26px rgba(94, 234, 212, 0.3), inset 0 0 18px rgba(94, 234, 212, 0.12);
+    transition: transform 0.12s ease, box-shadow 0.2s ease;
+  }
+  #playBtn:hover { transform: scale(1.06); box-shadow: 0 0 40px rgba(94,234,212,.5), inset 0 0 22px rgba(94,234,212,.18); }
+  #playBtn:active { transform: scale(0.97); }
+  .bar {
+    height: 6px;
+    background: rgba(223, 246, 255, 0.12);
+    border-radius: 3px;
+    cursor: pointer;
+  }
+  #fill {
+    height: 100%; width: 0%;
+    border-radius: 3px;
+    background: linear-gradient(90deg, #5eead4, #60a5fa);
+    box-shadow: 0 0 10px rgba(96, 165, 250, 0.6);
+  }
+  .times {
+    display: flex; justify-content: space-between;
+    font-size: 12px; color: #5eaabf;
+    margin-top: 8px;
+    font-variant-numeric: tabular-nums;
+  }
+  .foot { margin-top: 30px; font-size: 11px; color: #38708a; letter-spacing: 0.14em; }
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<div class="card">
+  <h1>DROPLET LOGIC</h1>
+  <div class="sub">Glitch Downtempo &middot; Headphones On</div>
+  <button id="playBtn" aria-label="Play">&#9654;</button>
+  <div class="bar" id="bar"><div id="fill"></div></div>
+  <div class="times"><span id="cur">0:00</span><span id="dur">2:26</span></div>
+  <div class="foot">MADE IN THE DESERT &middot; TAKASHI SHAW</div>
+</div>
+<audio id="au" src="droplet_logic.m4a" preload="auto" crossorigin="anonymous"></audio>
+<script>
+const au = document.getElementById('au');
+const btn = document.getElementById('playBtn');
+const fill = document.getElementById('fill');
+const bar = document.getElementById('bar');
+const cur = document.getElementById('cur');
+const durEl = document.getElementById('dur');
+let ctx = null, analyser = null, freq = null;
+
+function fmt(s) {
+  s = Math.max(0, s | 0);
+  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+}
+
+btn.addEventListener('click', () => {
+  if (!ctx) {
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const src = ctx.createMediaElementSource(au);
+    analyser = ctx.createAnalyser();
+    analyser.fftSize = 512;
+    freq = new Uint8Array(analyser.frequencyBinCount);
+    src.connect(analyser);
+    analyser.connect(ctx.destination);
+  }
+  ctx.resume();
+  if (au.paused) { au.play(); btn.innerHTML = '&#10074;&#10074;'; btn.style.fontSize = '26px'; }
+  else { au.pause(); btn.innerHTML = '&#9654;'; btn.style.fontSize = '34px'; }
+});
+au.addEventListener('ended', () => { btn.innerHTML = '&#9654;'; btn.style.fontSize = '34px'; });
+au.addEventListener('timeupdate', () => {
+  if (au.duration) {
+    fill.style.width = (au.currentTime / au.duration * 100) + '%';
+    cur.textContent = fmt(au.currentTime);
+    durEl.textContent = fmt(au.duration);
+  }
+});
+bar.addEventListener('click', e => {
+  const r = bar.getBoundingClientRect();
+  if (au.duration) au.currentTime = (e.clientX - r.left) / r.width * au.duration;
+});
+
+// background: audio-reactive ripples and falling droplets on a dark pool
+const cv = document.getElementById('bg');
+const g = cv.getContext('2d');
+let W, H;
+function size() { W = cv.width = innerWidth * devicePixelRatio; H = cv.height = innerHeight * devicePixelRatio; }
+addEventListener('resize', size); size();
+
+const ripples = [];   // {x, y, r, a}
+const drops = [];     // {x, y, v}
+
+function spawnDrop() {
+  drops.push({ x: Math.random() * W, y: -10, v: (2 + Math.random() * 3) * devicePixelRatio });
+}
+setInterval(spawnDrop, 700);
+
+let bass = 0, treb = 0;
+function draw() {
+  requestAnimationFrame(draw);
+  const px = devicePixelRatio;
+  g.fillStyle = 'rgba(4, 18, 26, 0.35)';
+  g.fillRect(0, 0, W, H);
+  const water = H * 0.72;
+
+  if (analyser && !au.paused) {
+    analyser.getByteFrequencyData(freq);
+    let b = 0, t = 0;
+    for (let i = 2; i < 10; i++) b += freq[i];
+    for (let i = 60; i < 120; i++) t += freq[i];
+    bass = bass * 0.85 + (b / 8 / 255) * 0.15;
+    treb = treb * 0.8 + (t / 60 / 255) * 0.2;
+    if (treb > 0.12 && Math.random() < treb * 1.5) spawnDrop();
+  }
+
+  // water line, swollen by bass
+  g.strokeStyle = 'rgba(94, 234, 212, ' + (0.35 + bass * 0.5) + ')';
+  g.lineWidth = (1 + bass * 3) * px;
+  g.beginPath();
+  for (let x = 0; x <= W; x += 6 * px) {
+    const y = water + Math.sin(x * 0.008 / px + performance.now() * 0.0012) * (3 + bass * 26) * px;
+    x === 0 ? g.moveTo(x, y) : g.lineTo(x, y);
+  }
+  g.stroke();
+
+  // falling drops
+  for (let i = drops.length - 1; i >= 0; i--) {
+    const d = drops[i];
+    d.y += d.v;
+    g.fillStyle = 'rgba(96, 165, 250, 0.8)';
+    g.beginPath();
+    g.ellipse(d.x, d.y, 1.6 * px, 4 * px, 0, 0, Math.PI * 2);
+    g.fill();
+    if (d.y >= water) {
+      ripples.push({ x: d.x, y: water, r: 2 * px, a: 0.8 });
+      drops.splice(i, 1);
+    }
+  }
+
+  // expanding ripples
+  for (let i = ripples.length - 1; i >= 0; i--) {
+    const r = ripples[i];
+    r.r += (1.2 + bass * 4) * px;
+    r.a *= 0.965;
+    g.strokeStyle = 'rgba(94, 234, 212, ' + r.a + ')';
+    g.lineWidth = 1.2 * px;
+    g.beginPath();
+    g.ellipse(r.x, r.y, r.r, r.r * 0.28, 0, 0, Math.PI * 2);
+    g.stroke();
+    if (r.a < 0.03) ripples.splice(i, 1);
+  }
+}
+draw();
+</script>
+</body>
+</html>
